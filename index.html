@@ -1,0 +1,1176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A4 Image Resizer & Background Remover</title>
+    <style>
+      :root {
+        --bg-color: #f0f2f5;
+        --panel-color: #ffffff;
+        --primary-color: #007bff;
+        --text-color: #333;
+        --border-color: #ddd;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--bg-color);
+        margin: 0;
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+        color: var(--text-color);
+      }
+
+      /* --- CONTROL PANEL (Left Side) --- */
+      .controls {
+        width: 320px;
+        background: var(--panel-color);
+        padding: 20px;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+        overflow-y: auto;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      h2 {
+        margin-top: 0;
+        font-size: 1.2rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 5px;
+      }
+
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      label {
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      input[type="file"],
+      input[type="number"],
+      input[type="range"] {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+      .col {
+        flex: 1;
+      }
+
+      button {
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 1rem;
+        transition: background 0.2s;
+      }
+
+      button:hover {
+        background-color: #0056b3;
+      }
+
+      button.print-btn {
+        background-color: #28a745;
+      }
+
+      button.add-page-btn {
+        background-color: #17a2b8;
+      }
+
+      button.add-page-btn:hover {
+        background-color: #138496;
+      }
+
+      /* --- PAGE NAVIGATION --- */
+      .page-nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        margin-bottom: 10px;
+      }
+
+      .page-nav button {
+        padding: 8px 16px;
+        font-size: 0.9rem;
+        min-width: 40px;
+      }
+
+      .page-nav button:disabled {
+        background-color: #ccc;
+        cursor: not-allowed;
+      }
+
+      .page-indicator {
+        font-weight: bold;
+        font-size: 1rem;
+        min-width: 80px;
+        text-align: center;
+      }
+
+      .page-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .page-actions button {
+        flex: 1;
+        padding: 10px;
+        font-size: 0.85rem;
+      }
+
+      .delete-page-btn {
+        background-color: #dc3545 !important;
+      }
+
+      .delete-page-btn:hover {
+        background-color: #c82333 !important;
+      }
+
+      /* --- PREVIEW AREA (Right Side) --- */
+      .workspace {
+        flex: 1;
+        background-color: #555; /* Dark background to see transparency */
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 40px;
+        padding-left: 60px;
+        padding-top: 60px;
+        overflow: auto;
+      }
+
+      /* --- PAPER CONTAINER WITH RULERS --- */
+      .paper-container {
+        position: relative;
+        flex-shrink: 0;
+      }
+
+      /* --- RULER STYLES --- */
+      .ruler {
+        background: linear-gradient(to bottom, #fafafa, #f0f0f0);
+        position: absolute;
+        display: flex;
+        font-size: 9px;
+        font-family: "Arial", sans-serif;
+        color: #333;
+        overflow: hidden;
+      }
+
+      .ruler-top {
+        top: -30px;
+        left: 0;
+        width: 210mm;
+        height: 30px;
+        flex-direction: row;
+        border-bottom: 2px solid #666;
+      }
+
+      .ruler-left {
+        left: -35px;
+        top: 0;
+        width: 35px;
+        height: 297mm;
+        flex-direction: column;
+        border-right: 2px solid #666;
+      }
+
+      /* Each inch segment */
+      .ruler-inch {
+        position: relative;
+        box-sizing: border-box;
+      }
+
+      .ruler-top .ruler-inch {
+        width: 1in;
+        height: 100%;
+      }
+
+      .ruler-left .ruler-inch {
+        height: 1in;
+        width: 100%;
+      }
+
+      /* Tick marks */
+      .tick {
+        position: absolute;
+        background: #333;
+      }
+
+      /* Top ruler ticks */
+      .ruler-top .tick {
+        bottom: 0;
+        width: 1px;
+      }
+
+      .ruler-top .tick.full {
+        height: 14px;
+        background: #222;
+        width: 2px;
+      }
+      .ruler-top .tick.half {
+        height: 10px;
+        background: #444;
+      }
+      .ruler-top .tick.quarter {
+        height: 6px;
+        background: #888;
+      }
+
+      /* Left ruler ticks */
+      .ruler-left .tick {
+        right: 0;
+        height: 1px;
+      }
+
+      .ruler-left .tick.full {
+        width: 14px;
+        background: #222;
+        height: 2px;
+      }
+      .ruler-left .tick.half {
+        width: 10px;
+        background: #444;
+      }
+      .ruler-left .tick.quarter {
+        width: 6px;
+        background: #888;
+      }
+
+      /* Number labels */
+      .ruler-number {
+        position: absolute;
+        font-weight: bold;
+        font-size: 10px;
+        color: #222;
+      }
+
+      .ruler-top .ruler-number {
+        bottom: 16px;
+        left: 3px;
+      }
+
+      .ruler-left .ruler-number {
+        right: 16px;
+        top: 2px;
+      }
+
+      /* --- A4 PAPER SIMULATION --- */
+      .a4-paper {
+        background-color: white;
+        /* A4 Dimensions: 210mm x 297mm */
+        width: 210mm;
+        height: 297mm;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        position: relative;
+        overflow: hidden; /* Clips anything outside paper */
+        flex-shrink: 0;
+      }
+
+      /* Pages container */
+      #pages-container {
+        display: flex;
+        flex-direction: column;
+        gap: 40px;
+        align-items: center;
+      }
+
+      .page-wrapper {
+        position: relative;
+      }
+
+      .page-wrapper:not(.active) {
+        display: none;
+      }
+
+      /* The Draggable/Resizable Image Container */
+      .image-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: none;
+      }
+
+      .target-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+
+      .target-image:active {
+        cursor: grabbing;
+      }
+
+      /* Resize Handles */
+      .resize-handle {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        background: #007bff;
+        border: 2px solid white;
+        border-radius: 50%;
+        z-index: 10;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .resize-handle:hover {
+        background: #0056b3;
+        transform: scale(1.2);
+      }
+
+      .resize-handle.nw {
+        top: -7px;
+        left: -7px;
+        cursor: nw-resize;
+      }
+      .resize-handle.ne {
+        top: -7px;
+        right: -7px;
+        cursor: ne-resize;
+      }
+      .resize-handle.sw {
+        bottom: -7px;
+        left: -7px;
+        cursor: sw-resize;
+      }
+      .resize-handle.se {
+        bottom: -7px;
+        right: -7px;
+        cursor: se-resize;
+      }
+
+      /* Side handles for edge resizing */
+      .resize-handle.n {
+        top: -7px;
+        left: 50%;
+        transform: translateX(-50%);
+        cursor: n-resize;
+      }
+      .resize-handle.s {
+        bottom: -7px;
+        left: 50%;
+        transform: translateX(-50%);
+        cursor: s-resize;
+      }
+      .resize-handle.w {
+        top: 50%;
+        left: -7px;
+        transform: translateY(-50%);
+        cursor: w-resize;
+      }
+      .resize-handle.e {
+        top: 50%;
+        right: -7px;
+        transform: translateY(-50%);
+        cursor: e-resize;
+      }
+
+      /* Selection border */
+      .image-container.selected {
+        outline: 2px dashed #007bff;
+        outline-offset: 2px;
+      }
+
+      /* Size tooltip */
+      .size-tooltip {
+        position: absolute;
+        bottom: -30px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        white-space: nowrap;
+        pointer-events: none;
+        display: none;
+      }
+
+      .image-container.resizing .size-tooltip {
+        display: block;
+      }
+
+      /* Helper lines for printing boundaries (optional visual aid) */
+      .grid-lines {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(#e5e5e5 1px, transparent 1px),
+          linear-gradient(90deg, #e5e5e5 1px, transparent 1px);
+        background-size: 25.4mm 25.4mm; /* 1 inch grid roughly */
+        opacity: 0.5;
+      }
+
+      /* --- PRINT STYLES --- */
+      @media print {
+        body {
+          background: white;
+          display: block;
+          height: auto;
+          margin: 0;
+        }
+
+        .controls {
+          display: none !important;
+        }
+
+        .workspace {
+          padding: 0;
+          overflow: visible;
+        }
+
+        #pages-container {
+          gap: 0;
+        }
+
+        .page-wrapper {
+          display: block !important; /* Show all pages */
+          page-break-after: always;
+          margin: 0;
+          padding: 0;
+        }
+
+        .ruler,
+        .resize-handle,
+        .size-tooltip {
+          display: none !important;
+        }
+
+        .a4-paper {
+          box-shadow: none;
+          margin: 0;
+          width: 210mm;
+          height: 297mm;
+        }
+
+        .image-container {
+          outline: none !important;
+        }
+
+        .grid-lines {
+          display: none;
+        }
+
+        @page {
+          size: A4;
+          margin: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="controls">
+      <h2>Image Tool</h2>
+
+      <div class="control-group">
+        <h3>1. Upload</h3>
+        <input type="file" id="fileInput" accept="image/*" />
+      </div>
+
+      <div class="control-group">
+        <h3>2. Remove Background</h3>
+        <p style="font-size: 0.8rem; color: #666">
+          Adjust sensitivity to remove the white/light background.
+        </p>
+        <label>Color Threshold (Sensitivity)</label>
+        <input type="range" id="thresholdSlider" min="0" max="100" value="20" />
+        <button onclick="processImage()">Apply Transparency</button>
+        <label style="font-size: 0.8rem">
+          <input type="checkbox" id="invertSelection" /> Invert Removal (Keep
+          White)
+        </label>
+      </div>
+
+      <div class="control-group">
+        <h3>3. Dimensions (Inches)</h3>
+        <div class="row">
+          <div class="col">
+            <label>Width (in)</label>
+            <input type="number" id="widthInput" step="0.1" value="4" />
+          </div>
+          <div class="col">
+            <label>Height (in)</label>
+            <input
+              type="number"
+              id="heightInput"
+              step="0.1"
+              disabled
+              placeholder="Auto"
+            />
+          </div>
+        </div>
+        <label
+          style="
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+          "
+        >
+          <input type="checkbox" id="lockAspect" checked /> Lock Aspect Ratio
+        </label>
+      </div>
+
+      <div class="control-group">
+        <h3>4. Position on Paper</h3>
+        <div class="row">
+          <div class="col">
+            <label>From Left (in)</label>
+            <input type="number" id="posX" step="0.1" value="1" />
+          </div>
+          <div class="col">
+            <label>From Top (in)</label>
+            <input type="number" id="posY" step="0.1" value="1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Page Navigation -->
+      <div class="control-group">
+        <h3>5. Pages</h3>
+        <div class="page-nav">
+          <button id="prevPage" onclick="prevPage()" disabled>◀</button>
+          <span class="page-indicator" id="pageIndicator">Page 1 of 1</span>
+          <button id="nextPage" onclick="nextPage()" disabled>▶</button>
+        </div>
+        <div class="page-actions">
+          <button class="add-page-btn" onclick="addNewPage()">
+            + Add Page
+          </button>
+          <button
+            class="delete-page-btn"
+            id="deletePageBtn"
+            onclick="deletePage()"
+            disabled
+          >
+            Delete Page
+          </button>
+        </div>
+      </div>
+
+      <button
+        class="print-btn"
+        onclick="window.print()"
+        style="margin-top: auto"
+      >
+        Print All Pages (Ctrl+P)
+      </button>
+    </div>
+
+    <div class="workspace">
+      <div id="pages-container">
+        <!-- Page 1 -->
+        <div class="paper-container page-wrapper" data-page="1">
+          <!-- Top Ruler (inches) -->
+          <div class="ruler ruler-top" id="ruler-top-1"></div>
+          <!-- Left Ruler (inches) -->
+          <div class="ruler ruler-left" id="ruler-left-1"></div>
+
+          <div class="a4-paper" id="a4-paper-1">
+            <div class="grid-lines"></div>
+            <div class="image-container" id="image-container-1">
+              <img
+                class="target-image"
+                id="target-image-1"
+                src=""
+                alt="Upload an image"
+              />
+              <!-- Resize handles -->
+              <div class="resize-handle nw" data-handle="nw"></div>
+              <div class="resize-handle ne" data-handle="ne"></div>
+              <div class="resize-handle sw" data-handle="sw"></div>
+              <div class="resize-handle se" data-handle="se"></div>
+              <div class="resize-handle n" data-handle="n"></div>
+              <div class="resize-handle s" data-handle="s"></div>
+              <div class="resize-handle w" data-handle="w"></div>
+              <div class="resize-handle e" data-handle="e"></div>
+              <div class="size-tooltip">4.00" × 3.00"</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // === MULTI-PAGE STATE ===
+      let pages = [{ id: 1, imageData: null, aspectRatio: 1 }];
+      let currentPage = 1;
+      let totalPages = 1;
+
+      const DPI = 96;
+
+      // === DOM REFERENCES ===
+      const fileInput = document.getElementById("fileInput");
+      const thresholdSlider = document.getElementById("thresholdSlider");
+      const widthInput = document.getElementById("widthInput");
+      const heightInput = document.getElementById("heightInput");
+      const posXInput = document.getElementById("posX");
+      const posYInput = document.getElementById("posY");
+      const lockAspectCheckbox = document.getElementById("lockAspect");
+      const invertCheckbox = document.getElementById("invertSelection");
+      const pageIndicator = document.getElementById("pageIndicator");
+      const prevPageBtn = document.getElementById("prevPage");
+      const nextPageBtn = document.getElementById("nextPage");
+      const deletePageBtn = document.getElementById("deletePageBtn");
+
+      // === HELPER FUNCTIONS ===
+      function pxToIn(px) {
+        return px / DPI;
+      }
+      function inToPx(inches) {
+        return inches * DPI;
+      }
+
+      function getCurrentPageElements() {
+        const wrapper = document.querySelector(
+          `.page-wrapper[data-page="${currentPage}"]`,
+        );
+        if (!wrapper) return null;
+        return {
+          wrapper,
+          paper: wrapper.querySelector(".a4-paper"),
+          container: wrapper.querySelector(".image-container"),
+          image: wrapper.querySelector(".target-image"),
+          tooltip: wrapper.querySelector(".size-tooltip"),
+        };
+      }
+
+      function getPageData() {
+        return pages.find((p) => p.id === currentPage) || pages[0];
+      }
+
+      // === RULER GENERATION ===
+      function generateRulersForPage(pageNum) {
+        const topRuler = document.getElementById(`ruler-top-${pageNum}`);
+        const leftRuler = document.getElementById(`ruler-left-${pageNum}`);
+        if (!topRuler || !leftRuler) return;
+
+        const widthInches = 9;
+        const heightInches = 12;
+
+        function createInchSegment(ruler, inch, isHorizontal) {
+          const segment = document.createElement("div");
+          segment.className = "ruler-inch";
+
+          const fullTick = document.createElement("div");
+          fullTick.className = "tick full";
+          fullTick.style[isHorizontal ? "left" : "top"] = "0";
+          segment.appendChild(fullTick);
+
+          const label = document.createElement("span");
+          label.className = "ruler-number";
+          label.textContent = inch;
+          segment.appendChild(label);
+
+          ["25%", "50%", "75%"].forEach((pos, i) => {
+            const tick = document.createElement("div");
+            tick.className = i === 1 ? "tick half" : "tick quarter";
+            tick.style[isHorizontal ? "left" : "top"] = pos;
+            segment.appendChild(tick);
+          });
+
+          ruler.appendChild(segment);
+        }
+
+        for (let i = 0; i < widthInches; i++)
+          createInchSegment(topRuler, i, true);
+        for (let i = 0; i < heightInches; i++)
+          createInchSegment(leftRuler, i, false);
+      }
+
+      // Initialize first page ruler
+      generateRulersForPage(1);
+      document
+        .querySelector('.page-wrapper[data-page="1"]')
+        .classList.add("active");
+
+      // === PAGE NAVIGATION ===
+      function updatePageUI() {
+        pageIndicator.textContent = `Page ${currentPage} of ${totalPages}`;
+        prevPageBtn.disabled = currentPage <= 1;
+        nextPageBtn.disabled = currentPage >= totalPages;
+        deletePageBtn.disabled = totalPages <= 1;
+
+        // Show only current page
+        document.querySelectorAll(".page-wrapper").forEach((wrapper) => {
+          wrapper.classList.remove("active");
+        });
+        const currentWrapper = document.querySelector(
+          `.page-wrapper[data-page="${currentPage}"]`,
+        );
+        if (currentWrapper) currentWrapper.classList.add("active");
+
+        // Sync controls with current page
+        syncControlsWithPage();
+      }
+
+      function syncControlsWithPage() {
+        const els = getCurrentPageElements();
+        if (!els) return;
+
+        const pageData = getPageData();
+        const container = els.container;
+        const rect = container.getBoundingClientRect();
+
+        if (container.style.display !== "none" && container.style.width) {
+          widthInput.value = pxToIn(parseFloat(container.style.width)).toFixed(
+            2,
+          );
+          heightInput.value = pxToIn(
+            parseFloat(container.style.height),
+          ).toFixed(2);
+          posXInput.value = pxToIn(
+            parseFloat(container.style.left) || 0,
+          ).toFixed(2);
+          posYInput.value = pxToIn(
+            parseFloat(container.style.top) || 0,
+          ).toFixed(2);
+        } else {
+          widthInput.value = "4";
+          heightInput.value = "";
+          posXInput.value = "1";
+          posYInput.value = "1";
+        }
+      }
+
+      function prevPage() {
+        if (currentPage > 1) {
+          currentPage--;
+          updatePageUI();
+        }
+      }
+
+      function nextPage() {
+        if (currentPage < totalPages) {
+          currentPage++;
+          updatePageUI();
+        }
+      }
+
+      function addNewPage() {
+        totalPages++;
+        const newPageId = totalPages;
+        pages.push({ id: newPageId, imageData: null, aspectRatio: 1 });
+
+        // Create new page HTML
+        const container = document.getElementById("pages-container");
+        const pageHTML = `
+          <div class="paper-container page-wrapper" data-page="${newPageId}">
+            <div class="ruler ruler-top" id="ruler-top-${newPageId}"></div>
+            <div class="ruler ruler-left" id="ruler-left-${newPageId}"></div>
+            <div class="a4-paper" id="a4-paper-${newPageId}">
+              <div class="grid-lines"></div>
+              <div class="image-container" id="image-container-${newPageId}">
+                <img class="target-image" id="target-image-${newPageId}" src="" alt="Upload an image" />
+                <div class="resize-handle nw" data-handle="nw"></div>
+                <div class="resize-handle ne" data-handle="ne"></div>
+                <div class="resize-handle sw" data-handle="sw"></div>
+                <div class="resize-handle se" data-handle="se"></div>
+                <div class="resize-handle n" data-handle="n"></div>
+                <div class="resize-handle s" data-handle="s"></div>
+                <div class="resize-handle w" data-handle="w"></div>
+                <div class="resize-handle e" data-handle="e"></div>
+                <div class="size-tooltip">4.00" × 3.00"</div>
+              </div>
+            </div>
+          </div>
+        `;
+        container.insertAdjacentHTML("beforeend", pageHTML);
+
+        // Generate rulers and setup handlers
+        generateRulersForPage(newPageId);
+        setupPageHandlers(newPageId);
+
+        // Switch to new page
+        currentPage = newPageId;
+        updatePageUI();
+      }
+
+      function deletePage() {
+        if (totalPages <= 1) return;
+
+        const wrapper = document.querySelector(
+          `.page-wrapper[data-page="${currentPage}"]`,
+        );
+        if (wrapper) wrapper.remove();
+
+        pages = pages.filter((p) => p.id !== currentPage);
+
+        // Renumber pages
+        document.querySelectorAll(".page-wrapper").forEach((w, i) => {
+          const newNum = i + 1;
+          w.dataset.page = newNum;
+          w.querySelector(".ruler-top").id = `ruler-top-${newNum}`;
+          w.querySelector(".ruler-left").id = `ruler-left-${newNum}`;
+          w.querySelector(".a4-paper").id = `a4-paper-${newNum}`;
+          w.querySelector(".image-container").id = `image-container-${newNum}`;
+          w.querySelector(".target-image").id = `target-image-${newNum}`;
+        });
+
+        pages.forEach((p, i) => (p.id = i + 1));
+        totalPages = pages.length;
+        currentPage = Math.min(currentPage, totalPages);
+        updatePageUI();
+      }
+
+      // === FILE UPLOAD ===
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const els = getCurrentPageElements();
+          if (!els) return;
+
+          els.image.src = event.target.result;
+          els.image.onload = () => {
+            const pageData = getPageData();
+            pageData.aspectRatio =
+              els.image.naturalWidth / els.image.naturalHeight;
+
+            els.container.style.display = "block";
+            els.container.classList.add("selected");
+
+            applyDimensions();
+
+            const canvas = document.createElement("canvas");
+            canvas.width = els.image.naturalWidth;
+            canvas.height = els.image.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(els.image, 0, 0);
+            pageData.imageData = ctx.getImageData(
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+            );
+
+            updatePosition();
+            updateSizeTooltip();
+          };
+        };
+        reader.readAsDataURL(file);
+        fileInput.value = ""; // Reset for same file selection
+      });
+
+      // === BACKGROUND REMOVAL ===
+      function processImage() {
+        const pageData = getPageData();
+        if (!pageData.imageData) return;
+
+        const els = getCurrentPageElements();
+        if (!els) return;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = pageData.imageData.width;
+        canvas.height = pageData.imageData.height;
+        const ctx = canvas.getContext("2d");
+
+        const newImageData = new ImageData(
+          new Uint8ClampedArray(pageData.imageData.data),
+          pageData.imageData.width,
+          pageData.imageData.height,
+        );
+
+        const data = newImageData.data;
+        const threshold = parseInt(thresholdSlider.value);
+        const invert = invertCheckbox.checked;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const brightness = (data[i] + data[i + 1] + data[i + 2]) / 3;
+          const cutOff = 255 - threshold * 2.55;
+          let isBackground = invert
+            ? brightness < threshold * 2.55
+            : brightness > cutOff;
+          if (isBackground) data[i + 3] = 0;
+        }
+
+        ctx.putImageData(newImageData, 0, 0);
+        els.image.src = canvas.toDataURL();
+      }
+
+      // === DIMENSION HANDLING ===
+      function applyDimensions() {
+        const els = getCurrentPageElements();
+        if (!els) return;
+
+        const pageData = getPageData();
+        const w = parseFloat(widthInput.value) || 4;
+        const wPx = inToPx(w);
+
+        if (lockAspectCheckbox.checked && pageData.aspectRatio) {
+          const hPx = wPx / pageData.aspectRatio;
+          heightInput.value = pxToIn(hPx).toFixed(2);
+          els.container.style.width = wPx + "px";
+          els.container.style.height = hPx + "px";
+        } else {
+          const h =
+            parseFloat(heightInput.value) || w / (pageData.aspectRatio || 1);
+          els.container.style.width = wPx + "px";
+          els.container.style.height = inToPx(h) + "px";
+        }
+        updateSizeTooltip();
+      }
+
+      function updateSizeTooltip() {
+        const els = getCurrentPageElements();
+        if (!els || !els.tooltip) return;
+        const w = pxToIn(parseFloat(els.container.style.width) || 0).toFixed(2);
+        const h = pxToIn(parseFloat(els.container.style.height) || 0).toFixed(
+          2,
+        );
+        els.tooltip.textContent = `${w}" × ${h}"`;
+      }
+
+      widthInput.addEventListener("input", () => {
+        const w = parseFloat(widthInput.value);
+        if (!w || w <= 0) return;
+
+        const els = getCurrentPageElements();
+        if (!els) return;
+
+        const pageData = getPageData();
+        const wPx = inToPx(w);
+        els.container.style.width = wPx + "px";
+
+        if (lockAspectCheckbox.checked && pageData.aspectRatio) {
+          const hPx = wPx / pageData.aspectRatio;
+          heightInput.value = pxToIn(hPx).toFixed(2);
+          els.container.style.height = hPx + "px";
+        }
+        updateSizeTooltip();
+      });
+
+      widthInput.addEventListener("change", applyDimensions);
+
+      heightInput.addEventListener("input", () => {
+        if (!lockAspectCheckbox.checked) {
+          const h = parseFloat(heightInput.value);
+          const els = getCurrentPageElements();
+          if (h && h > 0 && els) {
+            els.container.style.height = inToPx(h) + "px";
+            updateSizeTooltip();
+          }
+        }
+      });
+
+      heightInput.addEventListener("change", () => {
+        if (!lockAspectCheckbox.checked) applyDimensions();
+      });
+
+      lockAspectCheckbox.addEventListener("change", () => {
+        heightInput.disabled = lockAspectCheckbox.checked;
+        if (lockAspectCheckbox.checked) applyDimensions();
+      });
+
+      // === POSITION HANDLING ===
+      function updatePosition() {
+        const els = getCurrentPageElements();
+        if (!els) return;
+        els.container.style.left =
+          inToPx(parseFloat(posXInput.value) || 0) + "px";
+        els.container.style.top =
+          inToPx(parseFloat(posYInput.value) || 0) + "px";
+      }
+
+      posXInput.addEventListener("input", updatePosition);
+      posYInput.addEventListener("input", updatePosition);
+
+      // === DRAG & RESIZE HANDLERS ===
+      let isDragging = false,
+        isResizing = false;
+      let dragStartX, dragStartY, initialLeft, initialTop;
+      let currentHandle, resizeStartX, resizeStartY;
+      let initialWidth, initialHeight, initialPosX, initialPosY;
+      let activeContainer = null,
+        activePageData = null;
+
+      function setupPageHandlers(pageNum) {
+        const wrapper = document.querySelector(
+          `.page-wrapper[data-page="${pageNum}"]`,
+        );
+        if (!wrapper) return;
+
+        const img = wrapper.querySelector(".target-image");
+        const container = wrapper.querySelector(".image-container");
+        const paper = wrapper.querySelector(".a4-paper");
+
+        img.addEventListener("mousedown", (e) => {
+          if (e.target.classList.contains("resize-handle")) return;
+          e.preventDefault();
+          isDragging = true;
+          activeContainer = container;
+          activePageData = pages.find(
+            (p) => p.id === parseInt(wrapper.dataset.page),
+          );
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          const rect = container.getBoundingClientRect();
+          const paperRect = paper.getBoundingClientRect();
+          initialLeft = rect.left - paperRect.left;
+          initialTop = rect.top - paperRect.top;
+        });
+
+        wrapper.querySelectorAll(".resize-handle").forEach((handle) => {
+          handle.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            isResizing = true;
+            activeContainer = container;
+            activePageData = pages.find(
+              (p) => p.id === parseInt(wrapper.dataset.page),
+            );
+            currentHandle = handle.dataset.handle;
+            container.classList.add("resizing");
+            resizeStartX = e.clientX;
+            resizeStartY = e.clientY;
+            const rect = container.getBoundingClientRect();
+            const paperRect = paper.getBoundingClientRect();
+            initialWidth = rect.width;
+            initialHeight = rect.height;
+            initialPosX = rect.left - paperRect.left;
+            initialPosY = rect.top - paperRect.top;
+          });
+        });
+      }
+
+      // Setup first page
+      setupPageHandlers(1);
+
+      document.addEventListener("mousemove", (e) => {
+        if (isDragging && activeContainer) {
+          const dx = e.clientX - dragStartX;
+          const dy = e.clientY - dragStartY;
+          const newLeft = initialLeft + dx;
+          const newTop = initialTop + dy;
+          posXInput.value = pxToIn(newLeft).toFixed(2);
+          posYInput.value = pxToIn(newTop).toFixed(2);
+          activeContainer.style.left = newLeft + "px";
+          activeContainer.style.top = newTop + "px";
+        }
+
+        if (isResizing && activeContainer && activePageData) {
+          const dx = e.clientX - resizeStartX;
+          const dy = e.clientY - resizeStartY;
+          let newW = initialWidth,
+            newH = initialHeight;
+          let newX = initialPosX,
+            newY = initialPosY;
+          const keepAspect = lockAspectCheckbox.checked;
+
+          switch (currentHandle) {
+            case "se":
+              newW = Math.max(50, initialWidth + dx);
+              newH = keepAspect
+                ? newW / activePageData.aspectRatio
+                : Math.max(50, initialHeight + dy);
+              break;
+            case "sw":
+              newW = Math.max(50, initialWidth - dx);
+              newX = initialPosX + initialWidth - newW;
+              newH = keepAspect
+                ? newW / activePageData.aspectRatio
+                : Math.max(50, initialHeight + dy);
+              break;
+            case "ne":
+              newW = Math.max(50, initialWidth + dx);
+              newH = keepAspect
+                ? newW / activePageData.aspectRatio
+                : Math.max(50, initialHeight - dy);
+              newY = keepAspect
+                ? initialPosY + initialHeight - newH
+                : initialPosY + initialHeight - newH;
+              break;
+            case "nw":
+              newW = Math.max(50, initialWidth - dx);
+              newX = initialPosX + initialWidth - newW;
+              newH = keepAspect
+                ? newW / activePageData.aspectRatio
+                : Math.max(50, initialHeight - dy);
+              newY = initialPosY + initialHeight - newH;
+              break;
+            case "n":
+              if (!keepAspect) {
+                newH = Math.max(50, initialHeight - dy);
+                newY = initialPosY + initialHeight - newH;
+              }
+              break;
+            case "s":
+              if (!keepAspect) newH = Math.max(50, initialHeight + dy);
+              break;
+            case "w":
+              if (!keepAspect) {
+                newW = Math.max(50, initialWidth - dx);
+                newX = initialPosX + initialWidth - newW;
+              }
+              break;
+            case "e":
+              if (!keepAspect) newW = Math.max(50, initialWidth + dx);
+              break;
+          }
+
+          activeContainer.style.width = newW + "px";
+          activeContainer.style.height = newH + "px";
+          activeContainer.style.left = newX + "px";
+          activeContainer.style.top = newY + "px";
+          widthInput.value = pxToIn(newW).toFixed(2);
+          heightInput.value = pxToIn(newH).toFixed(2);
+          posXInput.value = pxToIn(newX).toFixed(2);
+          posYInput.value = pxToIn(newY).toFixed(2);
+          updateSizeTooltip();
+        }
+      });
+
+      document.addEventListener("mouseup", () => {
+        isDragging = false;
+        if (isResizing && activeContainer) {
+          activeContainer.classList.remove("resizing");
+        }
+        isResizing = false;
+        activeContainer = null;
+      });
+
+      // Make functions global
+      window.prevPage = prevPage;
+      window.nextPage = nextPage;
+      window.addNewPage = addNewPage;
+      window.deletePage = deletePage;
+      window.processImage = processImage;
+    </script>
+  </body>
+</html>
